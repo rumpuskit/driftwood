@@ -57,7 +57,7 @@ function progress(f, text) {
 // Ağır kurulum adımları arasında tarayıcıya bir kare çizdirir (çubuk ilerlesin).
 const paint = () => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0)));
 const TIPS = [
-  `Move-ins three times a day: ${TASINMA_SAATLERI.map(hourText).join(", ")} (ET). Follow on TikTok and you move in at the next one.`,
+  `Move-ins every three hours (${hourText(TASINMA_SAATLERI[0])}, ${hourText(TASINMA_SAATLERI[1])} … ${hourText(TASINMA_SAATLERI.at(-1))} ET). Follow on TikTok and you move in at the next one.`,
   "Type your @username in the search below to see your home and your day.",
   "Tap a resident and the camera follows them. \"Over the shoulder\" walks right behind them.",
   "Comment \"job: fisherman\" on one of our videos and you become a fisherman at the next move-in.",

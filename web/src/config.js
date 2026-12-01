@@ -8,7 +8,8 @@ export const TIKTOK_URL = `https://www.tiktok.com/@${TIKTOK}`;
 export const VERI_URL = "https://driftwood-data.rumpuskit.com/sakinler.json";
 // Taşınmalar (ABD Doğu saati, yaz saatli; sim.js kuralı): Mac'teki takip aracı bu saatlerde tam listeyi sunucuya
 // yollar (config.toml tasinma_saatleri ile aynı olmalı). Mac uyuyorsa taşınma uyanınca yapılır.
-export const TASINMA_SAATLERI = [9, 15, 21];
+// 1 Aralık 2026: günde 3 kez yerine 3 saatte bir (kullanıcı: "ada taşınmalarını 3 saatte 1 olacak şekilde güncelleyelim").
+export const TASINMA_SAATLERI = [0, 3, 6, 9, 12, 15, 18, 21];
 
 /** Saat (0-23) → "9 AM", "3 PM". */
 export const hourText = (s) => `${s % 12 || 12} ${s < 12 ? "AM" : "PM"}`;
