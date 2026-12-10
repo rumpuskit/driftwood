@@ -207,6 +207,7 @@ let tur, govde = [], soru, cekim = [], etiketler = [], saat = "16:40", konuId = 
 // 10 Aralık (tek video düzeni, şablondan çıkış): hikâyede "imza": false | [cümleler] (nüfus/sayaç kartı yerine) ve
 // "kapanis": [cümleler] (soru + "Follow… Pick your job… Comment…" kalıbı yerine) + "kapanisCekim": [çekimler]. city-game ile aynı.
 let imzaOzel = null, kapanisOzel = null, kapanisCekim = null;
+let yorumKarti = null; // 10 Aralık: tek video düzeninde karar yorumu kartı (ilk çekimde)
 if (acilan.length) {
   tur = "acilis";
   const s = acilan.at(-1);
@@ -274,6 +275,7 @@ if (opt("--hikaye")) {
   const cc = (x) => ({ ...c(x.ses, x.yazi ?? null, !!x.vurus), ...(x.ara ? { ara: x.ara } : {}) });
   tur = h.tur ?? "ozel"; govde = h.govde.map(cc); soru = h.soru ? cc(h.soru) : null; cekim = h.cekim; etiketler = h.etiketler ?? [];
   if (h.imza !== undefined) imzaOzel = h.imza === false ? [] : h.imza.map(cc);
+  if (h.yorumKarti?.metin && h.yorumKarti?.ad) yorumKarti = h.yorumKarti;
   if (h.kapanis) { kapanisOzel = h.kapanis.map(cc); kapanisCekim = h.kapanisCekim ?? null; }
   if (!soru && !kapanisOzel) { console.error('HATA: hikâyede "soru" yok (özel "kapanis" verilmediyse soru zorunlu)'); process.exit(2); }
   saat = h.saat ?? saat; ozelKanca = h.kanca ?? null;
@@ -666,6 +668,13 @@ function ozellik(k, i, shot) {
   delete shot.sisduduk;
   if (kapali) delete shot.yagmur;
   delete shot.otoEfekt;
+  // 10 Aralık: "yorumKarti": {"ad", "metin", "begeni"?, "son"?} → açılış çekiminde yorum kartı (yazı katmanı, stil "yorum").
+  if (yorumKarti && i === 0) {
+    const kac = (x) => String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    (shot.yazilar ??= []).push({ metin: kac(yorumKarti.metin).slice(0, 160), alt: kac(String(yorumKarti.ad).replace(/^@/, "")),
+      begeni: yorumKarti.begeni > 0 ? yorumKarti.begeni : null, stil: "yorum", yer: yorumKarti.yer ?? "ust",
+      bas: -0.3 /* ilk karede tam görünür (kanca) */, son: +Math.min(shot.sure, yorumKarti.son ?? 3.2).toFixed(2) });
+  }
   return shot;
 }
 // Art arda iki çekim aynı kalmasın (aynı adres + yörünge/hareket): olursa ikincisi döndürülür (güvenlik ağı).
