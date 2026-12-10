@@ -199,6 +199,9 @@ const BOS = [
 ];
 
 let tur, govde = [], soru, cekim = [], etiketler = [], saat = "16:40", konuId = null, ozelKanca = null, imza2 = null, ilkCekim = "ucus", ornek = "fisherman", soruCekim = null, onsoz = [], onsozCekim = null, tasinCekim = "iskele", acilis = null;
+// 10 Aralık (tek video düzeni, şablondan çıkış): hikâyede "imza": false | [cümleler] (nüfus/sayaç kartı yerine) ve
+// "kapanis": [cümleler] (soru + "Follow… Pick your job… Comment…" kalıbı yerine) + "kapanisCekim": [çekimler]. city-game ile aynı.
+let imzaOzel = null, kapanisOzel = null, kapanisCekim = null;
 if (acilan.length) {
   tur = "acilis";
   const s = acilan.at(-1);
@@ -264,7 +267,10 @@ if (opt("--hikaye")) {
   // Elle yazılmış hikâye (seçimin yerine geçer).
   const h = JSON.parse(readFileSync(opt("--hikaye"), "utf8"));
   const cc = (x) => ({ ...c(x.ses, x.yazi ?? null, !!x.vurus), ...(x.ara ? { ara: x.ara } : {}) });
-  tur = h.tur ?? "ozel"; govde = h.govde.map(cc); soru = cc(h.soru); cekim = h.cekim; etiketler = h.etiketler ?? [];
+  tur = h.tur ?? "ozel"; govde = h.govde.map(cc); soru = h.soru ? cc(h.soru) : null; cekim = h.cekim; etiketler = h.etiketler ?? [];
+  if (h.imza !== undefined) imzaOzel = h.imza === false ? [] : h.imza.map(cc);
+  if (h.kapanis) { kapanisOzel = h.kapanis.map(cc); kapanisCekim = h.kapanisCekim ?? null; }
+  if (!soru && !kapanisOzel) { console.error('HATA: hikâyede "soru" yok (özel "kapanis" verilmediyse soru zorunlu)'); process.exit(2); }
   saat = h.saat ?? saat; ozelKanca = h.kanca ?? null;
   imza2 = h.imza2 ? cc(h.imza2) : null; ilkCekim = h.ilk ?? ilkCekim; ornek = h.ornek ?? ornek; soruCekim = h.soruCekim ?? null; tasinCekim = h.tasinCekim ?? tasinCekim;
   onsoz = (h.onsoz ?? []).map(cc); onsozCekim = h.onsozCekim ?? null;
@@ -304,17 +310,17 @@ if (vapurSaati !== saat) console.log(`ferry not docked at ${saat}: pier shots at
 const yer = next ? the(next.ad) : "";
 // "onsoz" (isteğe bağlı, 3 Kasım): imzadan önce vurucu açılış (izleyici ilk 1–2 sn'de kaydırıyor), ör. "A doctor. No hospital."
 // "onsozCekim" verilirse kendi çekimlerinde (kart yok), yoksa ilk çekimde. "soruCekim": soru karesinin çekimi.
-const imza = [...onsoz, ...(N === 0
+const imza = [...onsoz, ...(imzaOzel ?? (N === 0
   ? [c("Nobody lives on this island."), c(`We need ${say(need)} ${kisi(need)} for ${yer}.`, `We need ${fmt(need)} ${kisi(need)}\nfor ${yer}.`)]
   : [c(N === 1 ? "One person lives on this island." : `${say(N)} people live on this island.`, `${fmt(N)} ${kisi(N)} ${N === 1 ? "lives" : "live"} on this island.`),
-     ...(imza2 ? [imza2] : next ? [c(`We need ${say(need)} more for ${yer}.`, `We need ${fmt(need)} more\nfor ${yer}.`)] : [])])];
+     ...(imza2 ? [imza2] : next ? [c(`We need ${say(need)} more for ${yer}.`, `We need ${fmt(need)} more\nfor ${yer}.`)] : [])]))];
 // Açılış: "acilis" verilirse videonun İLK cümlesi kendi çekiminde (kart yok, bölünmez); önsözün kalan cümleleri onsozCekim'e,
 // imza "ilk"e sırayla dağılır. (7 Kasım'da varsayılan bayraktı; 30 Kasım'da kaldırıldı, varsayılan yok.)
 const A = acilis ? 1 : 0;
 const onGrup = onsoz.length && onsozCekim ? onsoz.length : 0;
 const imzaBas = Math.max(onGrup, A);
 const ilkler = Array.isArray(ilkCekim) ? ilkCekim : [ilkCekim];
-const kapanis = [soru, c("Follow, and you move to the island."), c("Pick your job."), c(`Comment: job, ${ornek}.`, `Comment:\njob: ${ornek}`)];
+const kapanis = kapanisOzel ?? [soru, c("Follow, and you move to the island."), c("Pick your job."), c(`Comment: job, ${ornek}.`, `Comment:\njob: ${ornek}`)];
 const cumleler = [...imza, ...govde, ...kapanis];
 const gruplar = [
   ...(A ? [{ cekim: acilis, acilis: true, ilk: 0, son: 0 }] : []),
@@ -322,9 +328,13 @@ const gruplar = [
   ...(imza.length > imzaBas ? splitGovde(imza.length - imzaBas, ilkler).map(([a, b, ck], i) => ({ cekim: ck, ...(i === 0 ? { arayuz: true } : {}), ilk: imzaBas + a, son: imzaBas + b })) : []),
   ...splitGovde(govde.length, cekim).map(([a, b, ck]) => ({ cekim: ck, ilk: imza.length + a, son: imza.length + b })),
   // Kapanış üç çekim: soru (konunun son açısı), "takip eden adaya taşınıyor" (iskele), istek kalıbı (yazılı son kare).
-  { cekim: soruCekim ?? (sakinMi(cekim.at(-1)) ? "meydan" : cekim.at(-1)), ilk: imza.length + govde.length, son: imza.length + govde.length },
-  { cekim: tasinCekim, tasin: true, ilk: imza.length + govde.length + 1, son: imza.length + govde.length + 1 },
-  { cekim: "kapanis", ilk: imza.length + govde.length + 2, son: cumleler.length - 1 },
+  ...(kapanisOzel
+    ? splitGovde(kapanis.length, kapanisCekim ?? [cekim.at(-1)]).map(([a, b, ck]) => ({ cekim: ck, ilk: imza.length + govde.length + a, son: imza.length + govde.length + b }))
+    : [
+      { cekim: soruCekim ?? (sakinMi(cekim.at(-1)) ? "meydan" : cekim.at(-1)), ilk: imza.length + govde.length, son: imza.length + govde.length },
+      { cekim: tasinCekim, tasin: true, ilk: imza.length + govde.length + 1, son: imza.length + govde.length + 1 },
+      { cekim: "kapanis", ilk: imza.length + govde.length + 2, son: cumleler.length - 1 },
+    ]),
 ];
 function sakinMi(ck) { return !!ck && typeof ck === "object" && "sakin" in ck; }
 /** Kullanım sayacı anahtarı: aynı yer (ayarlı ya da değil) aynı sayacı paylaşır; ham yörünge kendi başına. */
@@ -350,7 +360,7 @@ const kanca = ozelKanca ?? { acilis: "Something new opened on the island today �
 // No address, 5 hashtags, none shared with the previous two videos (etiket.mjs; 17 Nov, user request).
 const aciklama = [
   kanca,
-  `${(soru.yazi ?? soru.ses).replace(/\n/g, " ")} 👇`,
+  `${((soru ?? kapanis.at(-1)).yazi ?? (soru ?? kapanis.at(-1)).ses).replace(/\n/g, " ")} 👇`,
   `Follow and you move in. Pick your job: comment "job: ${ornek}" (or any job).`,
   etiketler.length ? etiketler.map((h) => "@" + h).join(" ") : null,
   "",
